@@ -15,6 +15,10 @@ function emailProvider(env) {
   return null;
 }
 
+export function activeEmailProvider(env) {
+  return emailProvider(env);
+}
+
 export function isEmailConfigured(env) {
   return Boolean(emailProvider(env));
 }

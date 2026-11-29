@@ -1702,7 +1702,7 @@ function SettingsView({ profile, email, patients, devices, inviteCount, prefs, s
             ดาวน์โหลดข้อมูลของฉัน (JSON)
           </button>
           <a
-            href="/privacy.html"
+            href="/privacy"
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <ShieldCheck size={14} /> ประกาศความเป็นส่วนตัว

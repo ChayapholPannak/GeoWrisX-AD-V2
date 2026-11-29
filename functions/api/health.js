@@ -1,5 +1,5 @@
 import { query } from './_lib/db.js';
-import { isEmailConfigured } from './_lib/email.js';
+import { activeEmailProvider, isEmailConfigured } from './_lib/email.js';
 import { route } from './_lib/http.js';
 
 /**
@@ -13,6 +13,7 @@ export const onRequestGet = route(async ({ env }) => {
     database: false,
     storage: Boolean(env.FILES),
     email: isEmailConfigured(env),
+    emailProvider: activeEmailProvider(env),
     deviceGateway: Boolean(env.DEVICE_INGEST_SECRET),
   };
 

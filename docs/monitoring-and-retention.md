@@ -100,8 +100,8 @@ Expected response:
 
 ## 5. Privacy notice & data export
 
-- Public notice: `https://geowrisx-ad-v2.pages.dev/privacy.html`
-  (source `public/privacy.html`, noindex, no JavaScript).
+- Public notice: `https://geowrisx-ad-v2.pages.dev/privacy`
+  (source `public/privacy.html`, noindex, no JavaScript; Pages redirects `.html` → clean URL).
 - In-app: **ตั้งค่า → ความเป็นส่วนตัวและข้อมูล → ดาวน์โหลดข้อมูลของฉัน (JSON)**
   calls `GET /api/export` (authenticated) and downloads profile, preferences,
   patients, appointments, medication schedules, file metadata, invites and GPS
