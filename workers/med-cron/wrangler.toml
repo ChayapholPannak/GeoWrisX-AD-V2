@@ -3,4 +3,6 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 
 [triggers]
-crons = ["*/15 * * * *"]
+# Every 15 min: medication + appointment reminders.
+# Once a day (03:17 UTC): GPS/alert retention so the free Neon tier stays small.
+crons = ["*/15 * * * *", "17 3 * * *"]

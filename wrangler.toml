@@ -12,6 +12,8 @@ pages_build_output_dir = "dist"
 RESEND_FROM = "onboarding@resend.dev"
 ALLOWED_ORIGINS = "https://geowrisx-ad-v2.pages.dev"
 CLERK_AUTHORIZED_PARTIES = "https://geowrisx-ad-v2.pages.dev"
+# Daily cron (workers/med-cron) deletes GPS points older than this many days.
+GPS_RETENTION_DAYS = "30"
 
 # Rate limiting for the public device-event gateway (free plan, no card).
 # Created once with: npx wrangler kv namespace create RATE_LIMIT

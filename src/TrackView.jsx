@@ -39,6 +39,13 @@ function formatDistance(metres) {
   return metres >= 1000 ? `${(metres / 1000).toFixed(2)} กม.` : `${Math.round(metres)} ม.`;
 }
 
+/** Leaflet treats string tooltip content as HTML — pass a text node instead. */
+function textNode(text) {
+  const el = document.createElement('span');
+  el.textContent = String(text ?? '');
+  return el;
+}
+
 function TrackMap({ points, lastPoint, geofences, drawing, drawPoints, onMapClick }) {
   const mapRef = useRef(null);
   const containerRef = useRef(null);
@@ -120,7 +127,7 @@ function TrackMap({ points, lastPoint, geofences, drawing, drawPoints, onMapClic
         weight: 2,
         fillColor: '#5eead4',
         fillOpacity: 1,
-      }).addTo(layers).bindTooltip(`จุดเริ่ม · ${new Date(first.recorded_at).toLocaleTimeString('th-TH')}`, { direction: 'top' });
+      }).addTo(layers).bindTooltip(textNode(`จุดเริ่ม · ${new Date(first.recorded_at).toLocaleTimeString('th-TH')}`), { direction: 'top' });
     }
     for (const fence of geofences) {
       if (fence.kind === 'circle') {
@@ -132,14 +139,14 @@ function TrackMap({ points, lastPoint, geofences, drawing, drawPoints, onMapClic
           weight: 2,
           fillColor: '#14b8a6',
           fillOpacity: 0.08,
-        }).addTo(layers).bindTooltip(fence.label, { permanent: true, direction: 'top' });
+        }).addTo(layers).bindTooltip(textNode(fence.label), { permanent: true, direction: 'top' });
         bounds.push([lat, lng]);
       } else {
         const poly = typeof fence.polygon === 'string' ? JSON.parse(fence.polygon) : fence.polygon;
         if (Array.isArray(poly) && poly.length >= 3) {
           L.polygon(poly, {
             color: '#0f766e', weight: 2, fillColor: '#14b8a6', fillOpacity: 0.08,
-          }).addTo(layers).bindTooltip(fence.label, { permanent: true, direction: 'top' });
+          }).addTo(layers).bindTooltip(textNode(fence.label), { permanent: true, direction: 'top' });
           poly.forEach((c) => bounds.push(c));
         }
       }
@@ -252,10 +259,22 @@ export default function TrackView({ patients, viewerUserId, authedRequest, onNot
   }, [loadTrack]);
 
   // Light auto-refresh so the sensor feed shows up without manual clicks.
+  // 2 minutes + hidden-tab pause keeps free-tier request quotas from burning
+  // while nobody is looking at the map.
   useEffect(() => {
     if (!patientId) return undefined;
-    const timer = setInterval(() => { loadTrack(true); }, 60000);
-    return () => clearInterval(timer);
+    const tick = () => {
+      if (document.visibilityState === 'visible') loadTrack(true);
+    };
+    const timer = setInterval(tick, 120000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadTrack(true);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [loadTrack, patientId]);
 
   function useLastKnown() {
@@ -403,7 +422,8 @@ export default function TrackView({ patients, viewerUserId, authedRequest, onNot
               )}
             </div>
             <div className="text-xs text-slate-500">
-              {points.length >= 2 ? `${points.length} จุด · เส้นทาง ${formatDistance(routeMeters)} · ` : ''}
+              {track?.points_truncated ? `แสดง ${points.length}/${track.points_total} จุด (สุ่มตัวอย่างทั่วช่วง) · ` : points.length >= 2 ? `${points.length} จุด · ` : ''}
+              {points.length >= 2 ? `เส้นทาง ~${formatDistance(routeMeters)} · ` : ''}
               {lastPoint ? `ล่าสุด ${formatDate(lastPoint.recorded_at)} · ±${lastPoint.acc_m ?? '?'} m` : `ยังไม่มีจุด GPS ใน ${track?.window_hours || hours} ชม. ล่าสุด`}
             </div>
           </div>
@@ -446,8 +466,13 @@ export default function TrackView({ patients, viewerUserId, authedRequest, onNot
                 </div>
               ) : null}
                 <div className="mt-2 text-xs text-slate-500">
-                  คลิกบนแผนที่แล้วเปิดโหมดวาด: กำหนดพื้นที่ที่ไม่ใช่วงกลม — 3–64 จุด
+                  คลิกบนแผนที่แล้วเปิดโหมดวาด: กำหนดพื้นที่ที่ไม่ใช่วงกลม — 3–64 จุด · รีเฟรชอัตโนมัติทุก 2 นาที
                 </div>
+                {track?.points_truncated && (
+                  <div className="mt-1 text-xs text-amber-700">
+                    แสดงตัวอย่าง {points.length} จุดจากทั้งหมด {track.points_total} จุด ให้ครอบคลุมทั้งช่วง — ลดช่วงเวลาหรือความถี่ส่งข้อมูลเพื่อดูละเอียดขึ้น
+                  </div>
+                )}
               </>
             )}
           </div>

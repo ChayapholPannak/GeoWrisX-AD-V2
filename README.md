@@ -143,15 +143,25 @@ npx wrangler kv namespace create FILES
 คัดลอก `id` ที่คำสั่งพิมพ์ออกมา แล้วใส่ใน `wrangler.toml` (ผูกเป็น binding ชื่อ `FILES`)
 ลิมิตฟรี: 1 GB รวม, ค่าเดียวสูงสุด 25 MB (ตรงกับลิมิตอัปโหลด), ไม่มีค่าใช้จ่าย
 
-### 5.4 Resend
+### 5.4 อีเมล (Resend / Brevo)
 
-1. เพิ่มและยืนยันโดเมน (DNS records)
+1. เพิ่มและยืนยันโดเมน (DNS records) — **ต้องมีโดเมน**
 2. สร้าง API key
 3. ตั้ง `RESEND_FROM` เป็นผู้ส่งที่ยืนยันแล้ว เช่น `GeoWrisX AD <alerts@your-domain.com>`
    - ทดลองเร็ว ๆ ใช้ `GeoWrisX AD <onboarding@resend.dev>` ได้ แต่ส่งได้เฉพาะอีเมลเจ้าของบัญชี Resend
 4. **ตั้งค่าผู้รับแจ้งเตือน (ตัวเลือก):** ตัวแปร `ALERT_NOTIFY_TO` ใน Pages env vars
    จะบังคับให้ทุกอีเมลแจ้งเตือนไปหาที่อยู่นั้นทันที (ไม่ต้อง lookup อีเมลผู้ดูแลจาก Clerk)
    ถ้าไม่ตั้ง ระบบจะใช้อีเมลของเจ้าของผู้ป่วย (จาก Clerk) เป็นผู้รับตามตัวเอง — ค่า default ที่ใช้อยู่
+
+**ทางเลือกที่ไม่ต้องมีโดเมน — Brevo (ฟรี 300 อีเมล/วัน):**
+
+1. สมัคร <https://brevo.com> → Settings → Senders → เพิ่มและยืนยัน **อีเมลผู้ส่ง** (ยืนยันทางกล่องจดหมาย ไม่ต้องแตะ DNS)
+2. สร้าง API key (Transactional)
+3. ตั้ง `BREVO_API_KEY` (Secret) และ `EMAIL_FROM` (Text) เช่น `GeoWrisX AD <you@gmail.com>`
+4. ถ้าตั้งทั้ง Brevo และ Resend ระบบจะเลือก **Brevo ก่อน** (`functions/api/_lib/email.js`)
+
+> หมายเหตุ: ผู้ส่งแบบอีเมลฟรี (Gmail ฯลฯ) อาจถูกจัดเป็น spam ได้ง่ายกว่าผู้ส่งบนโดเมนจริง
+> ใช้สำหรับต้นแบบ/ทดสอบเท่านั้น
 
 ### 5.5 Cloudflare Pages
 
@@ -174,6 +184,9 @@ npx wrangler kv namespace create FILES
    | `CLERK_AUTHORIZED_PARTIES` | Text | origins คั่นด้วย comma |
    | `RESEND_API_KEY` | Secret | `re_...` |
    | `RESEND_FROM` | Text | `GeoWrisX AD <alerts@domain>` |
+   | `BREVO_API_KEY` | Secret | (ไม่บังคับ) `xkeysib-...` — ใช้แทน Resend เมื่อไม่มีโดเมน |
+   | `EMAIL_FROM` | Text | (ไม่บังคับ) ผู้ส่งที่ยืนยันใน Brevo |
+   | `GPS_RETENTION_DAYS` | Text | (ไม่บังคับ) 7–180, ค่าเริ่มต้น 30 |
    | `ALERT_NOTIFY_TO` | Text | (ไม่บังคับ) รับอีเมลทั้งหมดที่อีเมลนี้ |
    | `DEVICE_INGEST_SECRET` | Secret | สุ่มยาว ๆ สำหรับ gateway |
    | `ALLOWED_ORIGINS` | Text | (ไม่บังคับ) origin พิเศษ |
@@ -278,6 +291,10 @@ npm run build
 | POST | `/api/files` | อัปโหลด (`multipart/form-data`: `patient_id`, `file`) |
 | DELETE | `/api/files?file_id=` | ลบไฟล์ |
 | GET | `/api/file-download?file_id=` | ดาวน์โหลดไฟล์ (จาก KV) |
+| GET | `/api/export` | ดาวน์โหลดข้อมูลบัญชีทั้งหมด (PDPA right of access, JSON) |
+| POST | `/api/cron/missed-meds` | cron: แจ้งยาพลาดเวลา (x-cron-secret) |
+| POST | `/api/cron/appointment-reminders` | cron: เตือนนัดหมาย (x-cron-secret) |
+| POST | `/api/cron/gps-retention` | cron: ลบ GPS/ข้อมูลสุขภาพเกินระยะเก็บ (x-cron-secret) |
 | POST | `/api/device-event` | gateway ของอุปกรณ์ (shared secret + rate limit) |
 
 ### ตัวอย่าง device gateway
@@ -371,8 +388,10 @@ values ('<patient uuid>', 'wristband', 'Wristband A-01');
 | 500 `NEON_DATABASE_URL` | ยังไม่ได้ใส่ secret หรือใส่ใน Pages แบบ Preview ไม่ครบ |
 | 500 ตอนโหลด dashboard | ยังไม่ได้รัน `db/schema.sql` หรือชื่อ schema/ตารางไม่ตรง |
 | อัปโหลดไฟล์ไม่ผ่าน | ใหญ่เกิน 25 MB, binding `FILES` ไม่มี, หรือไม่ได้สร้าง KV namespace |
-| ไม่ได้รับอีเมล | ยังไม่ยืนยันโดเมนใน Resend, `RESEND_FROM` ไม่ถูกต้อง, หรือไม่มีอีเมลผู้ใช้ใน Clerk |
+| ไม่ได้รับอีเมล | ยังไม่ยืนยันโดเมนใน Resend, `RESEND_FROM` ไม่ถูกต้อง, หรือไม่มีอีเมลผู้ใช้ใน Clerk — ถ้าไม่มีโดเมนให้ใช้ Brevo (ดู §5.4) |
 | `Unable to connect` ตอน dev | รอให้ wrangler ขึ้น `Ready` ก่อน แล้วค่อยเปิด 5173 |
+
+> Uptime monitoring ฟรี, cron retention, และ checklist รายเดือน: [`docs/monitoring-and-retention.md`](docs/monitoring-and-retention.md)
 
 ---
 

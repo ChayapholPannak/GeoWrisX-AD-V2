@@ -1,15 +1,63 @@
 /**
- * Resend transactional email (https://resend.com/docs/api-reference/emails/send-email).
- * Uses plain fetch so no extra dependency is bundled into the Worker.
+ * Transactional email with a pluggable provider.
+ *
+ * - `brevo`  — free 300/day, only needs a **verified sender email** (no domain).
+ *              Use this while the project has no domain budget.
+ * - `resend` — free 100/day, but `onboarding@resend.dev` can only deliver to the
+ *              account owner until a domain is verified.
+ *
+ * Selection order: Brevo (BREVO_API_KEY + EMAIL_FROM) → Resend (RESEND_API_KEY + RESEND_FROM).
  */
 
+function emailProvider(env) {
+  if (env.BREVO_API_KEY && env.EMAIL_FROM) return 'brevo';
+  if (env.RESEND_API_KEY && env.RESEND_FROM) return 'resend';
+  return null;
+}
+
 export function isEmailConfigured(env) {
-  return Boolean(env.RESEND_API_KEY && env.RESEND_FROM);
+  return Boolean(emailProvider(env));
+}
+
+/** Accepts `Name <a@b.com>` or a bare address. */
+function parseFrom(value) {
+  const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(String(value || ''));
+  if (match) return { name: match[1] || '', email: match[2].trim() };
+  return { name: '', email: String(value || '').trim() };
 }
 
 export async function sendEmail(env, { to, subject, html, text, replyTo }) {
-  if (!isEmailConfigured(env)) return { skipped: true, reason: 'not-configured' };
+  const provider = emailProvider(env);
+  if (!provider) return { skipped: true, reason: 'not-configured' };
   if (!to) return { skipped: true, reason: 'no-recipient' };
+
+  if (provider === 'brevo') {
+    const sender = parseFrom(env.EMAIL_FROM);
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': env.BREVO_API_KEY,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender: { email: sender.email, ...(sender.name ? { name: sender.name } : {}) },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+        ...(replyTo ? { replyTo: { email: replyTo } } : {}),
+      }),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error(`Brevo ${response.status}: ${detail.slice(0, 300)}`);
+    }
+
+    const result = await response.json().catch(() => ({}));
+    return { ok: true, id: result.messageId || null, provider };
+  }
 
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -33,7 +81,7 @@ export async function sendEmail(env, { to, subject, html, text, replyTo }) {
   }
 
   const result = await response.json().catch(() => ({}));
-  return { ok: true, id: result.id || null };
+  return { ok: true, id: result.id || null, provider };
 }
 
 function escapeHtml(value) {

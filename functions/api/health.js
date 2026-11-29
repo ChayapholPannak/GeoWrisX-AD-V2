@@ -1,4 +1,5 @@
 import { query } from './_lib/db.js';
+import { isEmailConfigured } from './_lib/email.js';
 import { route } from './_lib/http.js';
 
 /**
@@ -11,7 +12,7 @@ export const onRequestGet = route(async ({ env }) => {
     auth: Boolean(env.CLERK_SECRET_KEY || env.CLERK_JWT_KEY),
     database: false,
     storage: Boolean(env.FILES),
-    email: Boolean(env.RESEND_API_KEY && env.RESEND_FROM),
+    email: isEmailConfigured(env),
     deviceGateway: Boolean(env.DEVICE_INGEST_SECRET),
   };
 

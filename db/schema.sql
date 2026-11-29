@@ -331,6 +331,11 @@ create table if not exists public.gps_points (
 create index if not exists gps_points_patient_time_idx
   on public.gps_points (patient_id, recorded_at desc);
 
+-- Retention job (functions/api/cron/gps-retention.js) deletes by time alone,
+-- so it needs its own index instead of scanning the whole table.
+create index if not exists gps_points_recorded_idx
+  on public.gps_points (recorded_at);
+
 -- ------------------------------------------------------------------ geofences
 create table if not exists public.geofences (
   id          uuid primary key default gen_random_uuid(),
@@ -382,6 +387,9 @@ create table if not exists public.sleep_nights (
 );
 create index if not exists sleep_nights_patient_idx
   on public.sleep_nights (patient_id, night_date desc);
+-- Retention job deletes by date alone.
+create index if not exists sleep_nights_date_idx
+  on public.sleep_nights (night_date);
 
 -- ----------------------------------------------------------------- hr samples
 create table if not exists public.hr_samples (
@@ -397,6 +405,9 @@ create table if not exists public.hr_samples (
 );
 create index if not exists hr_samples_patient_idx
   on public.hr_samples (patient_id, recorded_at desc);
+-- Retention job deletes by time alone.
+create index if not exists hr_samples_recorded_idx
+  on public.hr_samples (recorded_at);
 
 -- -------------------------------------------------------------- med schedules
 create table if not exists public.med_schedules (
@@ -429,6 +440,9 @@ create table if not exists public.med_intakes (
 );
 create index if not exists med_intakes_patient_idx
   on public.med_intakes (patient_id, taken_at desc);
+-- Retention job deletes by time alone.
+create index if not exists med_intakes_taken_idx
+  on public.med_intakes (taken_at);
 
 -- =====================================================================
 -- Phase P4b — patient appointments (hospital visits, therapy, checkups).

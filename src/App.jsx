@@ -1506,8 +1506,32 @@ function SettingsView({ profile, email, patients, devices, inviteCount, prefs, s
   const [draft, setDraft] = useState(prefs);
   const [saveError, setSaveError] = useState('');
   const [savedAt, setSavedAt] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const { getToken } = useAuth();
 
   useEffect(() => { setDraft(prefs); }, [prefs]);
+
+  async function handleExport() {
+    setExportError('');
+    setExporting(true);
+    try {
+      const token = await getToken();
+      const { blob, filename } = await apiDownload('export', { token });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename || 'geowrisx-account.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (e) {
+      setExportError(e.message || 'ดาวน์โหลดข้อมูลไม่สำเร็จ');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const channels = draft.notify_channels || {};
   const ui = draft.ui || {};
@@ -1661,8 +1685,29 @@ function SettingsView({ profile, email, patients, devices, inviteCount, prefs, s
           <SettingsToggle checked={ui.show_files !== false} label="แสดงไฟล์แนบผู้ป่วย" onChange={(v) => patchUi('show_files', v)} />
         </div>
         <p className="mt-3 text-xs leading-5 text-slate-500">
-          การเก็บสลับ/คืนผู้ป่วยและการลบข้อมูลยังทำจากการ์ดผู้ป่วย — ข้อมูล GPS/แผนที่เตรียม UI ความเป็นส่วนตัวเพิ่มในเฟส P2
+          จุด GPS เก็บไม่เกิน 30 วัน และการแจ้งเตือนที่รับทราบแล้วไม่เกิน 365 วัน — ระบบลบอัตโนมัติทุกวัน
+          การเก็บสลับ/คืนผู้ป่วยและการลบข้อมูลยังทำจากการ์ดผู้ป่วย
         </p>
+        {exportError && (
+          <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{exportError}</div>
+        )}
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          >
+            {exporting ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
+            ดาวน์โหลดข้อมูลของฉัน (JSON)
+          </button>
+          <a
+            href="/privacy.html"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <ShieldCheck size={14} /> ประกาศความเป็นส่วนตัว
+          </a>
+        </div>
       </section>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">

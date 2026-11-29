@@ -15,8 +15,17 @@ CLERK_AUTHORIZED_PARTIES=http://localhost:5173,http://localhost:8788
 # Resend transactional email. Create an API key and verify your sending domain.
 RESEND_API_KEY=re_REPLACE_ME
 RESEND_FROM=GeoWrisX AD <alerts@example.com>
+
+# Brevo (free 300 emails/day, no domain needed — just verify the sender address).
+# When both Brevo and Resend are configured, Brevo is used first.
+# BREVO_API_KEY=xkeysib-REPLACE_ME
+# EMAIL_FROM=GeoWrisX AD <your-verified@email.com>
+
 # Optional: send all alert notifications here instead of the patient owner.
 # ALERT_NOTIFY_TO=caregiver@example.com
+
+# Retention: delete GPS points older than this many days (7–180, default 30).
+# GPS_RETENTION_DAYS=30
 
 # Prototype device gateway shared secret.
 DEVICE_INGEST_SECRET=replace-with-a-long-random-secret

@@ -23,19 +23,39 @@ export const onRequestGet = route(async ({ request, env }) => {
 
   const hours = Math.min(Math.max(Number(url.searchParams.get('hours')) || 24, 1), 168);
 
-  const [patient, points, fences] = await Promise.all([
+  const [patient, points, pointCount, fences] = await Promise.all([
     queryOne(
       env,
       `select id, display_name, is_archived from public.patients where id = $1 limit 1`,
       [patientId],
     ),
+    // Downsample across the WHOLE window instead of returning only the newest
+    // 500 points. A dense day (1 point/minute = 1,440/day) would otherwise draw
+    // a polyline that covers just the last few hours. The stride keeps the first
+    // and last point and ~500 evenly spaced samples in between.
     query(
       env,
-      `select id, lat, lng, acc_m, speed_kmh, recorded_at
+      `with recent as (
+         select id, lat, lng, acc_m, speed_kmh, recorded_at,
+                row_number() over (order by recorded_at) as rn,
+                count(*) over () as total
+           from public.gps_points
+          where patient_id = $1 and recorded_at >= now() - ($2 || ' hours')::interval
+       )
+       select id, lat, lng, acc_m, speed_kmh, recorded_at
+         from recent
+        where total <= 500
+           or rn = 1
+           or rn = total
+           or (rn - 1) % greatest(ceil(total / 500.0)::int, 1) = 0
+        order by recorded_at asc`,
+      [patientId, String(hours)],
+    ),
+    queryOne(
+      env,
+      `select count(*)::int as total
          from public.gps_points
-        where patient_id = $1 and recorded_at >= now() - ($2 || ' hours')::interval
-        order by recorded_at asc
-        limit 500`,
+        where patient_id = $1 and recorded_at >= now() - ($2 || ' hours')::interval`,
       [patientId, String(hours)],
     ),
     query(
@@ -85,6 +105,8 @@ export const onRequestGet = route(async ({ request, env }) => {
   return json(200, {
     patient: { id: patient.id, display_name: patient.display_name, is_archived: patient.is_archived },
     points,
+    points_total: pointCount?.total ?? points.length,
+    points_truncated: (pointCount?.total ?? points.length) > points.length,
     last_point: lastPoint,
     geofences: fences,
     gate_statuses: gateStatuses,
