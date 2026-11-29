@@ -19,6 +19,10 @@ Returns `200` only when auth, database and storage are reachable; otherwise
 ```
 
 `email` / `deviceGateway` are informational and do **not** make `ok` false.
+`emailWarning: "resend-sandbox-owner-only"` means the app still uses Resend's
+shared `onboarding@resend.dev` sender, which only delivers to the Resend
+account owner — switch to Brevo (no domain needed, see README §5.4) or verify a
+domain.
 
 ## 2. Uptime monitoring without paying
 

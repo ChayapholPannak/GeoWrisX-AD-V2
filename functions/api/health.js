@@ -29,12 +29,19 @@ export const onRequestGet = route(async ({ env }) => {
   }
 
   const ok = checks.auth && checks.database && checks.storage;
+  // Resend's shared sandbox sender only delivers to the Resend account owner.
+  const emailWarning = checks.emailProvider === 'resend'
+    && /onboarding@resend\.dev/i.test(String(env.RESEND_FROM || ''))
+    ? 'resend-sandbox-owner-only'
+    : null;
+
   return new Response(
     JSON.stringify({
       ok,
       service: 'geowrisx-ad-v2',
       time: new Date().toISOString(),
       checks,
+      ...(emailWarning ? { emailWarning } : {}),
       ...(databaseError ? { databaseError } : {}),
     }),
     {
