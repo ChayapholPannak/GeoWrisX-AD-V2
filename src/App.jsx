@@ -88,6 +88,9 @@ function AuthScreen() {
           </div>
           <p className="mt-8 border-t border-slate-100 pt-5 text-center text-xs leading-5 text-slate-500">
             ข้อมูลผู้ป่วยและข้อมูลตำแหน่งเป็นข้อมูลอ่อนไหว ควรใช้เฉพาะข้อมูลทดสอบจนกว่าจะตรวจสอบความปลอดภัยและได้รับความยินยอมครบถ้วน
+            <br />
+            การเข้าใช้งานถือว่ายอมรับ{' '}
+            <a href="/privacy" className="font-semibold text-teal-700 underline underline-offset-2">ประกาศความเป็นส่วนตัว</a>
           </p>
         </div>
       </section>
